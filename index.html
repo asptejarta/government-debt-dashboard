@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Government Debt of 193 UN Member States</title>
+<meta name="description" content="Government debt as a share of GDP and in US dollars for all 193 UN member states, from IMF and World Bank data.">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+:root {
+  --color-fg: #1f1e1c; --color-fg-muted: #6b6862; --color-bg: #faf9f6; --color-panel: #ffffff; --color-border-line: #e4e1da;
+  --chart-1: #2f6bd8; --chart-ref: #9a968e; --chart-axis: #cfcac0; --text-secondary: #6b6862;
+  --popover: #ffffff; --popover-border: #dcd8cf; --popover-shadow: 0 4px 16px rgba(0,0,0,.12);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-serif: Georgia, "Times New Roman", serif;
+  --fs-caption: 12px; --fs-body: 14px; --fs-heading: 17px; --fs-title: 28px; --fw-medium: 600;
+  --gap-xs: 4px; --gap-sm: 8px; --gap-md: 16px; --gap-lg: 28px; --pad-sm: 6px; --pad-md: 10px; --pad-lg: 18px; --radius: 10px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-fg: #ecebe8; --color-fg-muted: #a19d95; --color-bg: #1b1a18; --color-panel: #242320; --color-border-line: #3a3834;
+    --chart-1: #6ea0ff; --chart-ref: #8a867e; --chart-axis: #4a4741; --text-secondary: #a19d95;
+    --popover: #2c2b28; --popover-border: #45423d; --popover-shadow: 0 4px 16px rgba(0,0,0,.5); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); }
+.gd { color: var(--color-fg); font-family: var(--font-sans); font-size: var(--fs-body); max-width: 1280px; margin: 0 auto; padding: 32px 20px 48px; }
+.gd h1 { font-family: var(--font-serif); font-weight: 400; font-size: var(--fs-title); margin: 0 0 var(--gap-xs); }
+.gd h2 { font-size: var(--fs-heading); font-weight: var(--fw-medium); margin: 0 0 var(--gap-xs); }
+.gd-lede { color: var(--color-fg-muted); margin: 0 0 var(--gap-lg); max-width: 72ch; line-height: 1.5; }
+.gd-lede b { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+.gd-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: var(--gap-md); margin-bottom: var(--gap-lg); }
+.gd-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: var(--pad-lg); min-width: 0; }
+.gd-card h3 { font-size: var(--fs-caption); color: var(--color-fg-muted); font-weight: var(--fw-medium); margin: 0 0 var(--gap-xs); }
+.gd-big { font-family: var(--font-serif); font-weight: 400; font-size: var(--fs-title); font-variant-numeric: tabular-nums; line-height: 1.2; min-height: 1.2em; }
+.gd-sub { font-size: var(--fs-caption); color: var(--color-fg-muted); margin-top: var(--gap-xs); }
+.gd-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--gap-md); margin-bottom: var(--gap-lg); }
+.gd-cap { font-size: var(--fs-caption); color: var(--color-fg-muted); margin: 0 0 var(--gap-md); }
+.gd-chart { position: relative; min-height: 300px; }
+.gd-chart svg { display: block; overflow: visible; }
+.gd-chart text { font-size: var(--fs-caption); fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.gd-chart .gd-val { fill: var(--color-fg); }
+.gd-chart .gd-hit { fill: transparent; }
+.gd-chart .gd-row:hover .gd-bar { opacity: 0.8; }
+.gd-tip { position: absolute; pointer-events: none; background: var(--popover); border: 1px solid var(--popover-border); box-shadow: var(--popover-shadow); border-radius: var(--radius); padding: var(--pad-sm) var(--pad-md); font-size: var(--fs-caption); max-width: 240px; z-index: 2; }
+.gd-tip strong { display: block; color: var(--color-fg); }
+.gd-tip span { color: var(--text-secondary); }
+.gd-msg { color: var(--color-fg-muted); padding: var(--pad-lg) 0; }
+.gd-controls { display: flex; flex-wrap: wrap; gap: var(--gap-sm); align-items: center; margin: var(--gap-md) 0; }
+.gd-input, .gd-select { font: inherit; color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--radius); padding: 6px 10px; min-width: 0; }
+.gd-input { flex: 1 1 180px; max-width: 280px; }
+.gd-count { font-size: var(--fs-caption); color: var(--color-fg-muted); margin-left: auto; }
+.gd-tablewrap { overflow: auto; max-height: 640px; border: 1px solid var(--color-border-line); border-radius: var(--radius); background: var(--color-panel); }
+.gd-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.gd-table th { position: sticky; top: 0; background: var(--color-panel); text-align: left; font-weight: var(--fw-medium); font-size: var(--fs-caption); color: var(--color-fg-muted); border-bottom: 1px solid var(--color-border-line); padding: 0; white-space: nowrap; }
+.gd-table th button { all: unset; cursor: pointer; display: block; padding: 8px 10px; }
+.gd-table th button:focus-visible { outline: 2px solid var(--color-fg); }
+.gd-table th[aria-sort="ascending"] button::after { content: " ▲"; }
+.gd-table th[aria-sort="descending"] button::after { content: " ▼"; }
+.gd-table td { padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.gd-table .gd-num { text-align: right; }
+.gd-table th.gd-num button { text-align: right; }
+.gd-table td.gd-none { color: var(--color-fg-muted); }
+.gd-notes { margin-top: var(--gap-lg); font-size: var(--fs-caption); color: var(--color-fg-muted); line-height: 1.5; }
+.gd-notes summary { cursor: pointer; color: var(--color-fg); font-size: var(--fs-body); }
+.gd-notes li { margin: var(--gap-xs) 0; }
+.gd-notes a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="gd">
+  <header id="gd-head">
+    <h1>Government debt of the 193 UN member states</h1>
+    <p class="gd-lede"><b data-draw="over100">—</b> countries owe more than their whole annual economic output (GDP), and the typical (median) country owes <b data-draw="median">—</b> of GDP. Each country shows its latest available year, mostly IMF figures for 2025.</p>
+  </header>
+
+  <section class="gd-kpis" id="gd-kpis" aria-label="Headline figures">
+    <div class="gd-card"><h3>Total government debt</h3><div class="gd-big" data-draw="totalUsd">—</div><div class="gd-sub">US dollars, sum of <span data-draw="usdN">—</span> countries, 2025</div></div>
+    <div class="gd-card"><h3>Median debt-to-GDP</h3><div class="gd-big" data-draw="median">—</div><div class="gd-sub">across <span data-draw="withData">—</span> countries with data</div></div>
+    <div class="gd-card"><h3>Debt above 100% of GDP</h3><div class="gd-big" data-draw="over100">—</div><div class="gd-sub">countries</div></div>
+    <div class="gd-card"><h3>Highest debt-to-GDP</h3><div class="gd-big" data-draw="maxPct">—</div><div class="gd-sub" data-draw="maxWho">—</div></div>
+    <div class="gd-card"><h3>Lowest debt-to-GDP</h3><div class="gd-big" data-draw="minPct">—</div><div class="gd-sub" data-draw="minWho">—</div></div>
+  </section>
+
+  <section class="gd-charts" id="gd-charts">
+    <div class="gd-card"><h2>Highest debt as a share of GDP</h2><p class="gd-cap">Top 20 countries. The dashed line marks 100% of GDP.</p><div class="gd-chart" data-draw="topPct"></div></div>
+    <div class="gd-card"><h2>Largest debts in US dollars</h2><p class="gd-cap">Top 15 countries, 2025. Debt % of GDP × GDP in current US dollars.</p><div class="gd-chart" data-draw="topUsd"></div></div>
+    <div class="gd-card"><h2>Median debt-to-GDP by region</h2><p class="gd-cap">World Bank regions. Point at a bar for the number of countries.</p><div class="gd-chart" data-draw="regionBars"></div></div>
+  </section>
+
+  <section id="gd-table">
+    <h2>All 193 countries</h2>
+    <div class="gd-controls">
+      <input class="gd-input" type="search" id="gd-search" placeholder="Search country" aria-label="Search country">
+      <select class="gd-select" id="gd-region" data-draw="region" aria-label="Region"></select>
+      <span class="gd-count">Showing <b data-draw="shown">—</b> of 193</span>
+    </div>
+    <div class="gd-tablewrap">
+      <table class="gd-table">
+        <thead><tr>
+          <th data-sort="country"><button type="button">Country</button></th>
+          <th data-sort="region"><button type="button">Region</button></th>
+          <th class="gd-num" data-sort="debt_pct_gdp" aria-sort="descending"><button type="button">Debt, % of GDP</button></th>
+          <th class="gd-num" data-sort="debt_usd_bn"><button type="button">Debt, USD</button></th>
+          <th class="gd-num" data-sort="year"><button type="button">Year</button></th>
+          <th data-sort="source"><button type="button">Source</button></th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="gd-notes" id="gd-notes">
+    <summary>Sources and method</summary>
+    <ul>
+      <li>Debt is general government gross debt as a percentage of GDP, from the <a href="https://www.imf.org/external/datamapper/GGXWDG_NGDP@WEO">IMF World Economic Outlook</a> (DataMapper series GGXWDG_NGDP). The latest year up to 2025 is used. Later IMF years are projections and are left out. For many countries the 2025 figure is still an IMF estimate.</li>
+      <li>Debt in US dollars is debt % of GDP × GDP in current US dollars (IMF series NGDPD) for the same year. It is shown only for 2025 IMF values.</li>
+      <li>Eritrea's latest IMF value is from 2019 and Syria's from 2010, so they are much older than the rest.</li>
+      <li>Somalia has no IMF value. Its figure is World Bank central government debt (series GC.DOD.TOTL.GD.ZS, 2024), which is a narrower measure.</li>
+      <li>Neither source has data for: <span data-draw="nodata">—</span>.</li>
+      <li>Regions and country names follow the World Bank. Data retrieved 8 December 2026. Credit ratings and external debt are not included. The full data is in <a href="data.json">data.json</a>.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+// Minimal stand-in for the dashboard runtime: load data.json, compute derived tables, run drawings.
+window.dash = (function () {
+  const store = {}, calcs = [], draws = new Map();
+  const api = {
+    colors: ['var(--chart-1)'],
+    data: (id) => store[id] || { status: 'loading', data: [] },
+    calc: (id, o) => calcs.push({ id, ...o }),
+    draw(name, fn) {
+      if (fn) draws.set(name, fn);
+      const f = draws.get(name);
+      if (f) document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => f(el));
+    },
+    drawAll() { for (const n of draws.keys()) api.draw(n); },
+    load(id, url) {
+      fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then((rows) => {
+          store[id] = { status: 'ok', data: rows };
+          for (const c of calcs) store[c.id] = { status: 'ok', data: c.fn(...c.inputs.map((i) => store[i].data)) };
+        })
+        .catch(() => { store[id] = { status: 'error', data: [] }; for (const c of calcs) store[c.id] = { status: 'error', data: null }; })
+        .finally(api.drawAll);
+    }
+  };
+  let w = window.innerWidth, t;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === w) return;
+    w = window.innerWidth; clearTimeout(t);
+    t = setTimeout(() => ['topPct', 'topUsd', 'regionBars'].forEach((n) => api.draw(n)), 150);
+  });
+  return api;
+})();
+</script>
+
+<script>
+(function () {
+  const pct = (v) => v == null ? '—' : d3.format(',.1f')(v) + '%';
+  const usd = (bn) => bn == null ? '—' : bn >= 1000 ? '$' + d3.format(',.1f')(bn / 1000) + 'T' : '$' + d3.format(',.1f')(bn) + 'B';
+  const state = { q: '', region: '', sort: 'debt_pct_gdp', dir: -1 };
+
+  dash.calc('summary', {
+    inputs: ['debt'],
+    fn: (debt) => {
+      const withData = debt.filter((r) => r.debt_pct_gdp != null);
+      const s = withData.map((r) => r.debt_pct_gdp).sort((a, b) => a - b);
+      const n = s.length;
+      const median = n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null;
+      let max = null, min = null;
+      for (const r of withData) {
+        if (!max || r.debt_pct_gdp > max.debt_pct_gdp) max = r;
+        if (!min || r.debt_pct_gdp < min.debt_pct_gdp) min = r;
+      }
+      const usdRows = debt.filter((r) => r.debt_usd_bn != null);
+      const totalBn = usdRows.reduce((a, r) => a + r.debt_usd_bn, 0);
+      return [{
+        with_data: n,
+        median_pct: median == null ? null : Math.round(median * 10) / 10,
+        over100: withData.filter((r) => r.debt_pct_gdp > 100).length,
+        max_country: max ? max.country : null, max_pct: max ? max.debt_pct_gdp : null, max_year: max ? max.year : null,
+        min_country: min ? min.country : null, min_pct: min ? min.debt_pct_gdp : null, min_year: min ? min.year : null,
+        usd_n: usdRows.length,
+        total_usd_tn: Math.round(totalBn / 100) / 10
+      }];
+    }
+  });
+
+  dash.calc('regions', {
+    inputs: ['debt'],
+    fn: (debt) => {
+      const groups = d3.group(debt.filter((r) => r.debt_pct_gdp != null), (r) => r.region);
+      return Array.from(groups, ([region, rows]) => ({
+        region,
+        median_pct: Math.round(d3.median(rows, (r) => r.debt_pct_gdp) * 10) / 10,
+        countries: rows.length
+      })).sort((a, b) => b.median_pct - a.median_pct);
+    }
+  });
+
+  function summaryDraw(name, show) {
+    dash.draw(name, (el) => {
+      const d = dash.data('summary');
+      if (d.status !== 'ok' || !d.data || !d.data[0]) { el.textContent = d.status === 'error' ? 'Not loaded' : '—'; return; }
+      el.textContent = show(d.data[0]);
+    });
+  }
+  summaryDraw('over100', (r) => d3.format(',')(r.over100));
+  summaryDraw('median', (r) => pct(r.median_pct));
+  summaryDraw('totalUsd', (r) => usd(r.total_usd_tn * 1000));
+  summaryDraw('usdN', (r) => d3.format(',')(r.usd_n));
+  summaryDraw('withData', (r) => d3.format(',')(r.with_data));
+  summaryDraw('maxPct', (r) => pct(r.max_pct));
+  summaryDraw('maxWho', (r) => r.max_country + ' (' + r.max_year + ' data)');
+  summaryDraw('minPct', (r) => pct(r.min_pct));
+  summaryDraw('minWho', (r) => r.min_country + ' (' + r.min_year + ' data)');
+
+  function barChart(el, rows, o) {
+    el.replaceChildren();
+    const W = Math.max(el.clientWidth, 240);
+    const barH = 14, gap = 8;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('role', 'img').attr('aria-label', o.aria);
+    const probe = svg.append('text');
+    const maxLabel = W * 0.38;
+    const fit = (t) => {
+      probe.text(t);
+      if (probe.node().getComputedTextLength() <= maxLabel) return t;
+      let s = t;
+      while (s.length > 3) { s = s.slice(0, -1); probe.text(s + '…'); if (probe.node().getComputedTextLength() <= maxLabel) return s + '…'; }
+      return s + '…';
+    };
+    const labels = rows.map((r) => fit(r.label));
+    let lw = 0;
+    labels.forEach((t) => { probe.text(t); lw = Math.max(lw, probe.node().getComputedTextLength()); });
+    let vw = 0;
+    rows.forEach((r) => { probe.text(o.fmt(r.value)); vw = Math.max(vw, probe.node().getComputedTextLength()); });
+    probe.remove();
+    const m = { l: lw + 10, r: vw + 10, t: o.ref != null ? 18 : 4, b: 4 };
+    const H = m.t + rows.length * (barH + gap) + m.b;
+    svg.attr('height', H);
+    const top = Math.max(d3.max(rows, (r) => r.value) || 1, o.ref || 0);
+    const x = d3.scaleLinear().domain([0, top]).range([m.l, W - m.r]);
+
+    if (o.ref != null) {
+      svg.append('line').attr('x1', x(o.ref)).attr('x2', x(o.ref)).attr('y1', m.t - 4).attr('y2', H - m.b)
+        .style('stroke', 'var(--chart-ref)').attr('stroke-dasharray', '3 3');
+      svg.append('text').attr('x', x(o.ref)).attr('y', 10).attr('text-anchor', 'middle').text(o.refLabel);
+    }
+    svg.append('line').attr('x1', m.l).attr('x2', m.l).attr('y1', m.t - 2).attr('y2', H - m.b).style('stroke', 'var(--chart-axis)');
+
+    const tip = d3.select(el).append('div').attr('class', 'gd-tip').attr('hidden', '');
+    const g = svg.selectAll('g.gd-row').data(rows).join('g').attr('class', 'gd-row')
+      .attr('transform', (d, i) => `translate(0,${m.t + i * (barH + gap)})`);
+    g.append('rect').attr('class', 'gd-hit').attr('x', 0).attr('y', -gap / 2).attr('width', W).attr('height', barH + gap);
+    g.append('text').attr('x', m.l - 8).attr('y', barH / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text((d, i) => labels[i]);
+    g.append('rect').attr('class', 'gd-bar').attr('x', m.l).attr('y', 0).attr('height', barH).attr('rx', 3)
+      .attr('width', (d) => Math.max(0, x(d.value) - m.l)).style('fill', o.color);
+    g.append('text').attr('class', 'gd-val').attr('x', (d) => x(d.value) + 6).attr('y', barH / 2).attr('dy', '0.35em').text((d) => o.fmt(d.value));
+
+    g.on('pointerenter pointermove', function (ev, d) {
+      tip.attr('hidden', null).selectAll('*').remove();
+      tip.append('strong').text(d.label);
+      d.tip.forEach((line) => { tip.append('span').text(line); tip.append('br'); });
+      const [px, py] = d3.pointer(ev, el);
+      const tw = tip.node().offsetWidth;
+      const left = Math.min(Math.max(0, px + 12), el.clientWidth - tw);
+      tip.style('left', left + 'px').style('top', (py + 14) + 'px');
+    }).on('pointerleave', () => tip.attr('hidden', ''));
+  }
+
+  function chartStatus(el, d) {
+    if (d.status === 'ok') return true;
+    el.replaceChildren();
+    const p = document.createElement('div');
+    p.className = 'gd-msg';
+    p.textContent = d.status === 'error' ? 'This chart could not load its data.' : 'Loading…';
+    el.appendChild(p);
+    return false;
+  }
+
+  dash.draw('topPct', (el) => {
+    const d = dash.data('debt');
+    if (!chartStatus(el, d)) return;
+    const rows = d.data.filter((r) => r.debt_pct_gdp != null).sort((a, b) => b.debt_pct_gdp - a.debt_pct_gdp).slice(0, 20)
+      .map((r) => ({ label: r.country, value: r.debt_pct_gdp,
+        tip: [pct(r.debt_pct_gdp) + ' of GDP', 'Year: ' + r.year, r.debt_usd_bn != null ? 'About ' + usd(r.debt_usd_bn) : 'USD amount not available', r.source] }));
+    barChart(el, rows, { aria: 'Bar chart of the 20 countries with the highest government debt as a percent of GDP', fmt: pct, ref: 100, refLabel: '100%', color: dash.colors[0] });
+  });
+
+  dash.draw('topUsd', (el) => {
+    const d = dash.data('debt');
+    if (!chartStatus(el, d)) return;
+    const rows = d.data.filter((r) => r.debt_usd_bn != null).sort((a, b) => b.debt_usd_bn - a.debt_usd_bn).slice(0, 15)
+      .map((r) => ({ label: r.country, value: r.debt_usd_bn,
+        tip: ['About ' + usd(r.debt_usd_bn), pct(r.debt_pct_gdp) + ' of GDP', 'Year: ' + r.year] }));
+    barChart(el, rows, { aria: 'Bar chart of the 15 countries with the largest government debt in US dollars', fmt: usd, color: dash.colors[0] });
+  });
+
+  dash.draw('regionBars', (el) => {
+    const d = dash.data('regions');
+    if (!chartStatus(el, d)) return;
+    const rows = d.data.map((r) => ({ label: r.region, value: r.median_pct,
+      tip: ['Median ' + pct(r.median_pct) + ' of GDP', r.countries + ' countries with data'] }));
+    barChart(el, rows, { aria: 'Bar chart of median government debt as a percent of GDP for each World Bank region', fmt: pct, ref: 100, refLabel: '100%', color: dash.colors[0] });
+  });
+
+  dash.draw('region', (sel) => {
+    const d = dash.data('debt');
+    const regions = d.status === 'ok' ? Array.from(new Set(d.data.map((r) => r.region))).filter(Boolean).sort() : [];
+    sel.replaceChildren(new Option('All regions', ''), ...regions.map((r) => new Option(r, r)));
+    sel.value = state.region;
+  });
+
+  function visibleRows() {
+    const d = dash.data('debt');
+    if (d.status !== 'ok') return null;
+    const q = state.q.trim().toLowerCase();
+    const rows = d.data.filter((r) => (!state.region || r.region === state.region) && (!q || r.country.toLowerCase().includes(q) || r.iso3.toLowerCase().includes(q)));
+    const k = state.sort;
+    rows.sort((a, b) => {
+      const av = a[k], bv = b[k];
+      if (av == null && bv == null) return a.country.localeCompare(b.country);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      const c = typeof av === 'number' ? av - bv : String(av).localeCompare(String(bv));
+      return c * state.dir || a.country.localeCompare(b.country);
+    });
+    return rows;
+  }
+
+  dash.draw('rows', (tb) => {
+    const d = dash.data('debt');
+    tb.replaceChildren();
+    const message = (text) => { const td = tb.insertRow().insertCell(); td.colSpan = 6; td.className = 'gd-none'; td.textContent = text; };
+    if (d.status !== 'ok') return message(d.status === 'error' ? 'The table could not load its data.' : 'Loading…');
+    const rows = visibleRows();
+    if (!rows.length) return message('No countries match.');
+    for (const r of rows) {
+      const tr = tb.insertRow();
+      const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; };
+      cell(r.country);
+      cell(r.region);
+      cell(r.debt_pct_gdp == null ? 'No data' : pct(r.debt_pct_gdp), r.debt_pct_gdp == null ? 'gd-num gd-none' : 'gd-num');
+      cell(r.debt_usd_bn == null ? '—' : usd(r.debt_usd_bn), r.debt_usd_bn == null ? 'gd-num gd-none' : 'gd-num');
+      cell(r.year == null ? '—' : String(r.year), r.year == null ? 'gd-num gd-none' : 'gd-num');
+      cell(r.source, r.debt_pct_gdp == null ? 'gd-none' : '');
+    }
+  });
+
+  dash.draw('shown', (el) => { const rows = visibleRows(); el.textContent = rows ? String(rows.length) : '—'; });
+
+  dash.draw('nodata', (el) => {
+    const d = dash.data('debt');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const names = d.data.filter((r) => r.debt_pct_gdp == null).map((r) => r.country);
+    el.textContent = names.length ? names.join(', ') : 'none';
+  });
+
+  document.getElementById('gd-search').addEventListener('input', (e) => { state.q = e.target.value; dash.draw('rows'); dash.draw('shown'); });
+  document.getElementById('gd-region').addEventListener('change', (e) => { state.region = e.target.value; dash.draw('rows'); dash.draw('shown'); });
+  const ths = Array.from(document.querySelectorAll('.gd-table th[data-sort]'));
+  ths.forEach((th) => th.querySelector('button').addEventListener('click', () => {
+    const k = th.getAttribute('data-sort');
+    if (state.sort === k) state.dir = -state.dir; else { state.sort = k; state.dir = (k === 'country' || k === 'region' || k === 'source') ? 1 : -1; }
+    ths.forEach((h) => h.setAttribute('aria-sort', h === th ? (state.dir === 1 ? 'ascending' : 'descending') : 'none'));
+    dash.draw('rows');
+  }));
+
+  dash.load('debt', 'data.json');
+})();
+</script>
+</body>
+</html>
